@@ -1,0 +1,35 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and verify
+        run: |
+          chmod +x run.sh to-markdown.sh
+          ./run.sh
+      - name: Generate release assets
+        run: |
+          ./to-markdown.sh . billing-server-all.md
+          git archive --prefix=billing-server/ --format=zip HEAD -o billing-server.zip
+          ls -lh billing-server-all.md billing-server.zip
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            billing-server.zip billing-server-all.md \
+            --title "billing-server $GITHUB_REF_NAME" \
+            --generate-notes
