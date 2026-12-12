@@ -1,0 +1,46 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and verify
+        run: |
+          chmod +x run.sh to-markdown.sh
+          ./run.sh
+      - name: Generate release assets
+        run: |
+          ./to-markdown.sh . billing-server-all.md
+          git archive --prefix=billing-server/ --format=zip HEAD -o billing-server.zip
+          ls -lh billing-server-all.md billing-server.zip
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAVA_FILES=$(find src/main/java -name '*.java' | wc -l)
+          JAVA_LINES=$(find src/main/java -name '*.java' -exec cat {} + | wc -l)
+          MD_LINES=$(wc -l < billing-server-all.md)
+          ZIP_SIZE=$(du -h billing-server.zip | cut -f1)
+          NOTES="## billing-server $GITHUB_REF_NAME
+
+          - Java 源码：${JAVA_FILES} 个文件 / ${JAVA_LINES} 行
+          - 合并源码合集：${MD_LINES} 行
+          - 产物：billing-server.zip（${ZIP_SIZE}）、billing-server-all.md
+
+          **Full Changelog**: https://github.com/${{ github.repository }}/commits/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" \
+            billing-server.zip billing-server-all.md \
+            --title "billing-server $GITHUB_REF_NAME" \
+            --notes "$NOTES"
